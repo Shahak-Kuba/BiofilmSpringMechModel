@@ -1,0 +1,384 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{bm}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{url}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, decorations.pathmorphing, calc, positioning, angles, quotes}
+
+% ----- colour palette (shared with model_schematic.tex) -----
+\definecolor{springcol}{RGB}{40,90,160}
+\definecolor{nodecol}{RGB}{20,20,20}
+\definecolor{substratecol}{RGB}{120,80,30}
+\definecolor{fsplus}{RGB}{0,140,90}
+\definecolor{fsminus}{RGB}{0,110,180}
+\definecolor{fn}{RGB}{200,60,40}
+\definecolor{fa}{RGB}{150,40,160}
+\definecolor{tang}{RGB}{90,90,90}
+
+\tikzset{
+  spring/.style={decorate,
+    decoration={coil, aspect=0.55, segment length=3.2mm, amplitude=2.0mm,
+                pre length=3.5mm, post length=3.5mm},
+    springcol, line width=0.9pt},
+  force/.style={-{Stealth[length=3mm,width=2.3mm]}, line width=1.4pt},
+  node pt/.style={circle, fill=nodecol, inner sep=1.7pt},
+  newnode/.style={circle, fill=fa, inner sep=1.8pt},
+}
+
+\newcommand{\rvec}{\bm{r}}
+\newcommand{\nhat}{\hat{\bm{n}}}
+
+
+\title{\vspace{-1.4cm}\textbf{Mechanical modelling of biofilm growth on curved substrates}\\[3pt]}
+\author{Shahak Kuba, Clementine Ferrari, Kain Russel, C\'ecile Bidan, Pascal Buenzli}
+\date{}
+
+\begin{document}
+\maketitle
+
+\noindent
+The aim of this project is to use a discrete spring-chain model to investigate the onset of buckling and detachment of biofilms grown on curved substrates. This document describes the conceptual mechanistic model of the biofilm interface.
+
+\tableofcontents
+
+% =====================================================================
+%\section{Biofilm growth on curved substrate}
+% =====================================================================
+\section{Brief summary of previous modeling work}
+In previous work, we used a discrete spring-chain model incorporating substrate interaction to investigate the interplay between curvature, spring stiffness, and adhesion in biofilm mechanics. By fixing the boundaries of the spring chain, we obtained insight into the conditions required for biofilm detachment on concave substrates and the onset of buckling on convex substrates. 
+% =====================================================================
+\section{The discrete model}
+% =====================================================================
+For simplicity we model a cross-section of the biofilm and existing substrate. The \emph{interface} of the biofilm is represented as a one-dimensional chain of springs connected to each other. The substrate is modeled as a lower bound for which the biofilm interface cannot go below Figure~\ref{basic_schematic}.
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  % substrate (sine) with fill
+  \draw[substratecol, line width=1pt, domain=-0.4:11.4, samples=200, smooth]
+        plot (\x, {0.9 + 0.42*sin(deg(\x*1.05))});
+  \foreach \x in {-0.2,0.2,...,11.2}{
+    \draw[substratecol!55, line width=0.5pt]
+      (\x, {0.9 + 0.42*sin(deg(\x*1.05))}) -- ++(-0.3,-0.3);}
+  \node[substratecol] at (10.2,0.25) {\small substrate $\mathcal{S}$};
+  % chain
+  \def\yy{{3.0,3.35,3.2,2.75,2.6,2.9,3.05}}
+  \coordinate (r0) at (0.6,3.0); \coordinate (r1) at (2.4,3.35);
+  \coordinate (r2) at (4.2,3.2); \coordinate (r3) at (6.0,2.7);
+  \coordinate (r4) at (7.8,2.6); \coordinate (r5) at (9.6,2.95);
+  \coordinate (r6) at (11.1,3.1);
+  \foreach \a/\b in {r0/r1,r1/r2,r2/r3,r3/r4,r4/r5,r5/r6}{\draw[spring](\a)--(\b);}
+  \foreach \p in {r0,r1,r2,r3,r4,r5,r6}{\node[node pt] at (\p){};}
+  \node[above left=0pt of r0]{\small $\rvec_0$};
+  \node[above] at (r3){\small $\rvec_i$};
+  \node[above right=0pt of r6]{\small $\rvec_N$};
+  \node[springcol] at (3.3,3.7){\small spring};
+  % adhesion gap line
+  \coordinate (foot) at (6.0,{0.9+0.42*sin(deg(6.0*1.05))});
+\end{tikzpicture}
+\caption{The biofilm interface as a chain of nodes (black) joined by springs
+(blue coils), resting above a substrate (brown).}
+\label{basic_schematic}
+\end{figure}
+To track the spatial evolution of the biofilm interface we consider a system of ordinary differential equations describing the velocity of the spring boundaries. In an overdamped regime, the velocity of a spring boundary is proportional to the net force acting on it:
+\begin{equation}\label{eq:eom}
+  \eta\,\frac{\mathrm{d}\rvec_i}{\mathrm{d}t}
+  = \underbrace{\bm{F}_i^{(+)}+\bm{F}_i^{(-)}}_{\text{spring restoring force}}
+  + \underbrace{\bm{F}_i^{(n)}}_{\text{substrate contact}}
+  + \underbrace{\bm{F}_i^{(a)}}_{\text{adhesion}},
+\end{equation}
+where $\eta$ is the drag coefficient. On the right hand of Equation~\eqref{eq:eom} there are a total of four forces: Two spring restoring forces that act in the direction of the springs, a normal reaction force when there is contact with the substrate, and an adhesion force to attract the biofilm to the substrate. A free body diagram for a position vector $\bm{r}_{i}$ of the acting forces is shown in Figure~\ref{fbd}.
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.35]
+  \coordinate (rm) at (-2.3,0.5); \coordinate (ri) at (0,0); \coordinate (rp) at (2.4,0.35);
+  \draw[substratecol, line width=1pt, domain=-3:3, samples=120, smooth]
+        plot (\x,{-1.85+0.16*sin(deg(\x*1.6))});
+  \foreach \x in {-2.8,-2.5,...,2.8}{\draw[substratecol!55,line width=0.5pt]
+      (\x,{-1.85+0.16*sin(deg(\x*1.6))})--++(-0.22,-0.22);}
+  \node[substratecol] at (2.5,-2.2){\small $\mathcal{S}$};
+  \coordinate (foot) at (0,-1.85);
+  \draw[spring](ri)--(rm); \draw[spring](ri)--(rp);
+  \node[node pt] at (rm){}; \node[left=2pt of rm]{$\rvec_{i-1}$};
+  \node[node pt] at (rp){}; \node[right=2pt of rp]{$\rvec_{i+1}$};
+  \node[node pt] at (ri){}; \node[above right=0pt of ri]{$\rvec_i$};
+  \draw[force,fsplus](ri)--($(ri)!1.0!(rp)$) node[above,pos=1.0,fsplus]{$\bm{F}^{(+)}$};
+  \draw[force,fsminus](ri)--($(ri)!0.85!(rm)$) node[above,pos=0.95,fsminus]{$\bm{F}^{(-)}$};
+  \draw[force,fn](ri)--++(0,1.2) node[right,fn]{$\bm{F}^{(n)}$};
+  \draw[force,fa](ri)--++(0,-1.0) node[left,fa,pos=0.75]{$\bm{F}^{(a)}$};
+  \draw[densely dotted,fa!70,line width=0.8pt] (0.42,0)--(0.42,-1.85) node[midway,right]{\small $d$};
+\end{tikzpicture}
+\caption{Free-body diagram of node $\rvec_i$. Two spring forces act along the
+springs; the adhesion $\bm{F}^{(a)}$ pulls toward the substrate; the normal
+reaction $\bm{F}^{(n)}$ resists penetration.}
+\label{fbd}
+\end{figure}
+
+\subsection{Spring restoring forces:}
+Spring restoring forces have a magnitude given by a restoring force law, for example, the Hookean restoring force
+\begin{equation}
+f(\ell) = k\bigl(\ell - a\bigr),
+\end{equation}
+where $\ell_{i} = \lVert \rvec_{i+1}-\rvec_i\rVert$ is the length of the spring, $k$ is the spring stiffness, and $a$ is its resting length. The spring restoring forces act in the direction of the springs such that $\bm{F}^{(+)}$ is given by
+\begin{equation}
+\bm{F}^{(+)} = f(\ell_{i})\,\hat{\bm{u}}_{i}, \quad
+  \hat{\bm{u}}_{i} = \frac{\rvec_{i+1}-\rvec_i}{\ell},
+\end{equation}
+where $\hat{\bm{u}}$ is a unit vector in the direction of the spring. Similarly we can write $\bm{F}^{(-)}$ as
+\begin{equation}
+\bm{F}^{(+)} = f(\ell_{i-1})\,\hat{\bm{u}}_{i-1}, \quad
+  \hat{\bm{u}}_{i-1} = -\frac{\rvec_{i}-\rvec_{i-1}}{\ell},
+\end{equation}
+
+\subsection{Adhesion force}
+The adhesion force pulls the spring boundaries towards the substrate. This force acts in the direction of the shortest distance $d$ between the position of the spring boundary and the substrate, and only acts if a boundary is within $[0,d_{\text{max}}]$. When $d > d_{\text{max}}$ the magnitude of the adhesion force is zero. An example of the adhesion force is given by:
+\begin{equation}\label{eq:adh}
+  \bm{F}_i^{(a)} = -A(d)\,\nhat_i,\qquad
+  A(d) = \max\!\Bigl\{\beta\bigl(1-\tfrac{d}{d_{\max}}\bigr),\,0\Bigr\},
+  \quad d=|\phi|
+\end{equation}
+where $\beta$ sets the adhesion strength, and $-\nhat_i$ is the negative unit normal vector which corresponds to the shortest distance. A description of computing $-\nhat_i$ is provided below.
+
+\subsubsection{The shortest distance}
+Several forces depend on \emph{how far} a node is from the substrate and
+\emph{in which direction} the nearest surface point lies. For a node at position
+$\bm{p}$ we compute three things:
+\[
+  \phi(\bm{p}) \;\;(\text{signed distance}),\qquad
+  \bm{c}\;\;(\text{closest point on }\mathcal{S}),\qquad
+  \nhat\;\;(\text{outward unit normal at }\bm{c}).
+\]
+$\phi>0$ means the node is above the surface and $\phi<0$ means it has crossed below it. The magnitude $|\phi|$ is the straight-line distance to the nearest point of the surface, and the direction from $\bm{p}$ to $\bm{c}$ is along $\pm\nhat$.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.25]
+  % --- smooth substrate ---
+  \begin{scope}
+    \draw[substratecol,line width=1pt,domain=-0.3:4.3,samples=160,smooth]
+      plot (\x,{0.8+0.5*sin(deg(\x*1.1))});
+    \foreach \x in {-0.1,0.2,...,4.2}{\draw[substratecol!55,line width=0.5pt]
+      (\x,{0.8+0.5*sin(deg(\x*1.1))})--++(-0.22,-0.22);}
+    % node p
+    \coordinate (p) at (2.2,2.55);
+    \node[node pt] at (p){}; \node[above=2pt of p, left=1pt]{$\bm{p}$};
+    % closest point c (approx) and tangent/normal
+    \coordinate (c) at (1.86,1.27);
+    \node[newnode] at (c){}; \node[below=2pt of c]{$\bm{c}$};
+    \draw[fa,dashed,line width=1pt] (p)--(c) node[midway,right=1pt]{$\phi$};
+    % normal at c (along p-c direction)
+    \draw[force,fn] (c)--($(c)!1.5!(p)$) node[pos=1.12,fn]{$\nhat$};
+    % tangent at c (slope of g at c, drawn explicitly)
+    \draw[tang,line width=1pt,dashed] (0.9,1.51) -- (2.9,1.01);
+    \node[tang] at (3.5,0.95){\small tangent};
+    % small right-angle marker between tangent and p--c
+    \draw[tang,line width=0.6pt] (2.035,1.227)--(2.082,1.402)--(1.907,1.445);
+    \node at (2.0,-0.05){\small smooth graph $y=g(x)$};
+  \end{scope}
+\end{tikzpicture}
+\caption{Shortest distance to a smooth surface. The closest point $\bm{c}$ is found so that the segment
+$\bm{p}\!-\!\bm{c}$ is perpendicular to the surface; the signed distance is
+$\phi=(\bm{p}-\bm{c})\cdot\nhat$.}
+\end{figure}
+
+\paragraph{How $\bm{c}$ is found.} This depends on the type of substrate.
+
+\begin{description}[leftmargin=1.2em, style=nextline]
+  \item[Flat surface $y=y_0$.] Analytic: $\bm{c}=(p_x,y_0)$, $\nhat=(0,1)$,
+        $\phi=p_y-y_0$.
+  \item[Smooth graph $y=g(x)$ (e.g.\ a sine).] The closest point minimises the
+        squared distance $D(x)=(p_x-x)^2+(p_y-g(x))^2$. Setting
+        $D'(x)=0$ gives
+        \begin{equation}\label{eq:ortho}
+          (x-p_x)+\bigl(g(x)-p_y\bigr)\,g'(x)\;=\;0,
+        \end{equation}
+        which states that $\bm{p}-\bm{c}$ is perpendicular to the surface
+        tangent $(1,g'(x))$. We solve \eqref{eq:ortho} by a scan of
+        $x$ values over a window either side of $p_x$ to land near the
+        global minimum, then use a few Newton iterations to converge. I believe this is similar to ray-tracing, however, while this step seems over complicated the iterative approach with a tolerance of $10^{-4}$ is fast to compute and gives a more accurate normal then our previous method. Finally we obtain
+        $\bm{c}=(x^\star,g(x^\star))$, the outward normal is
+        $\nhat \propto (-g'(x^\star),\,1)$, and $\phi=(\bm{p}-\bm{c})\cdot\nhat$.
+\end{description}
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{shortest_distance}
+\caption{The direction vector of the shortest distance from each spring boundary to the substrate. Biofilm interface (blue), spring boundaries (black), and substrate (brown).}
+\label{shortest_dist}
+\end{figure}
+
+\subsection{Normal reaction force}\label{sec:NRF}
+
+The normal reaction force is only active when the biofilm interface is in contact with the substrate (i.e. when the coordinates of a spring position vector is the same as the substrate)
+\begin{equation}
+\bm{F}_i^{(n)} =
+  \begin{cases}
+    \bm{0}, & \bm{r}_i > \mathcal{S},\\[2pt]
+    \left(\bm{F}_i^{(\mathrm{rest})}\!\cdot\hat{\bm{n}}\right)\,\hat{\bm{n}},
+            & \bm{r}_i \le \mathcal{S},
+  \end{cases}
+\end{equation}
+where $\bm{F}_i^{(\mathrm{rest})} = \bm{F}_i^{(+)}+\bm{F}_i^{(-)}+\bm{F}_i^{(a)}$.
+
+
+
+% =====================================================================
+\subsection{Boundary conditions}
+% =====================================================================
+
+For model exploration I've implemented two types of boundary conditions. The two ends of the chain can each be \emph{fixed} (pinned in place, e.g.\ an anchored edge) or \emph{free} (evolving like an interior node but with no spring
+on the missing side).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=0.9]
+  % fixed-fixed
+  \begin{scope}
+    \foreach \i in {0,...,4}{\coordinate (a\i) at (\i,0);}
+    \foreach \i in {0,...,3}{\pgfmathtruncatemacro\j{\i+1}\draw[spring](a\i)--(a\j);}
+    \foreach \i in {1,2,3}{\node[node pt] at (a\i){};}
+    \node[fn,rectangle,fill=fn,inner sep=2.2pt] at (a0){};
+    \node[fn,rectangle,fill=fn,inner sep=2.2pt] at (a4){};
+    \node at (2,-0.7){\small fixed -- fixed};
+  \end{scope}
+  % free-right
+  \begin{scope}[xshift=6cm]
+    \foreach \i in {0,...,4}{\coordinate (b\i) at (\i,0);}
+    \foreach \i in {0,...,3}{\pgfmathtruncatemacro\j{\i+1}\draw[spring](b\i)--(b\j);}
+    \foreach \i in {1,2,3,4}{\node[node pt] at (b\i){};}
+    \node[fn,rectangle,fill=fn,inner sep=2.2pt] at (b0){};
+    \node at (2,-0.7){\small fixed -- free};
+  \end{scope}
+  % free-free
+  \begin{scope}[xshift=12cm]
+    \foreach \i in {0,...,4}{\coordinate (c\i) at (\i,0);}
+    \foreach \i in {0,...,3}{\pgfmathtruncatemacro\j{\i+1}\draw[spring](c\i)--(c\j);}
+    \foreach \i in {0,...,4}{\node[node pt] at (c\i){};}
+    \node at (2,-0.7){\small free -- free};
+  \end{scope}
+\end{tikzpicture}
+\caption{Boundary conditions. Red squares are pinned (fixed) ends; black circles
+are mobile (free) nodes.}
+\end{figure}
+\noindent
+Additionally, I've also included $x$-bounds which similarly to the substrate restrict the horizontal direction.
+
+\section{Preliminary model results}
+This document was getting quite long so I only show one main result here. I initially tested the simulation software on straight and curved substrates (cosines), however, to explore the model in a more relevant context, I initialised a piecewise substrate where there are two flat section on either side and a half circle with radius $R$ cutout centered at (0,0): 
+\begin{equation}
+\mathcal{S} =
+  \begin{cases}
+    y = 0, & \text{for }x \leq -R,\\[2pt]
+    y = -\sqrt{R^{2} - x^{2}}, & \text{for } -R < x < R,\\[2pt]
+    y = 0, & \text{for }x \geq R,
+  \end{cases}
+\end{equation}
+to reflect the cups (Figure~\ref{cup_simulation}). To simulate an overflowing biofilm that mechanically relxes outside the cup, I initialised the biofilm interface as compressed springs in the middle of the cup with two free boundaries. A nice result to see was that for a low enough value of $\beta$ (adhesion strength) the boundaries of the mechanically relaxing springs were able to deattach from the substrate and later be pulled back onto the substrate (Figure~\ref{cup_simulation}). Please note these simulations are not dimensional, I chose parameter values that didn't cause springs to overlap due to initial high velocities. This was more to explore what the simple model could capture. Later, I also played around with including a bending force to restrict this overlap.
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{NoBending_snapshot_hookean_k_0.02_a_1.5_beta_0.003}
+\caption{Time evolution of a mechanically relaxing biofilm within a cup substrate. Brown is the substrate defined by $\mathcal{S}$, black nodes are the positions of the spring boundaries, blue are the straight springs. Parameter values are $N = 40$, $k = 0.02$, $a = 1.5$, $\eta = 1.0$, $d_{\text{max}} = 10$, and $\beta = 0.003$.}
+\label{cup_simulation}
+\end{figure}
+
+\section{Model extensions}
+Below I describe two potential extensions for the model. The first is the inclusion of a bending force to stop the chain from folding back on itself (which has already been implemented), and the second is to include spring proliferation.
+\subsection{Bending force}
+Since each spring only feels its own two endpoints, nothing in the forces so far stops the chain from folding back through itself, i.e. two nodes that are not neighbours can end up on top of one another. Motivated by \cite{verma2025}, it introduces a simple bending force to penalise sharp turns. At each interior node we measure the \emph{turning angle} $\theta$ between the incoming and outgoing segments ($\theta=0$ straight, $\theta\to\pi$ folded over), and add a force that pushes the chain back toward straight (Figure~\ref{bending_force_diagram}), derived from a bending energy $U$:
+\begin{equation}\label{eq:bend}
+	U_{\text{bend}}=k_{b}\,(1-\cos\theta),
+\end{equation}
+where $k_{b}$ can be interpreted as the bending stiffness. The bending force is the negative gradient of this energy, shared over the node and its two neighbours so it exerts no net push on the chain. This bending model orignially comes from the worm-like chain (WLC) model in polymer physics \cite{rubinstein2003,milstein2013}.
+\begin{figure}[t!]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  % left: folding without bending
+  \begin{scope}
+    \coordinate (p0) at (0,0);
+    \coordinate (p1) at (1.4,0.55);
+    \coordinate (p2) at (2.7,0.15);
+    \coordinate (p3) at (1.7,0.2);   % folds back over the chain
+    \draw[spring](p0)--(p1); \draw[spring](p1)--(p2); \draw[spring](p2)--(p3);
+    \foreach \p in {p0,p1,p2,p3}{\node[node pt] at (\p){};}
+    \node at (1.3,-0.7){\small no bending: folds / overlaps};
+  \end{scope}
+  % right: turning angle + restoring force
+  \begin{scope}[xshift=6.5cm]
+    \coordinate (rm) at (-1.6,0.0);
+    \coordinate (ri) at (0,0.7);
+    \coordinate (rp) at (1.6,0.0);
+    \coordinate (ext) at ($(rm)!2!(ri)$);
+    \draw[spring](ri)--(rm); \draw[spring](ri)--(rp);
+    \draw[densely dashed,gray](ri)--(ext);
+    \pic[draw,->,angle radius=7mm,"$\theta$"]{angle = rp--ri--ext};
+    \draw[force,fn](ri)--($(ri)+(0,-0.9)$) node[right,fn]{$\bm{F}^{(b)}$};
+    \foreach \p in {rm,ri,rp}{\node[node pt] at (\p){};}
+    \node at (0,-0.7){\small bending straightens the turn};
+  \end{scope}
+\end{tikzpicture}
+\caption{Without bending the chain can fold back on itself (left). The optional
+bending force resists the turning angle $\theta$ at each interior node (right),
+either softly (worm-like) or with a hard barrier that forbids folding entirely.}
+\label{bending_force_diagram}
+\end{figure}
+\linebreak
+\noindent 
+When including the bending force into the model we observe a more rigid biofilm extending beyond the cup (Figure~\ref{cup_simulation_bending}). At long time, the relaxed state of the chain of springs shows a deattachment of the chain from the substrate near sharp corners. This suggests that there could be a parameter combination that would enable the chain to seperate from the substrate (a situation where the adhesion at a given distance $d$ could be countered by the sum of the spring restoring forces and the bending force).
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{WormLikeBending_snapshot_hookean_k_0.02_a_1.5_beta_0.003}
+\caption{Time evolution of a mechanically relaxing biofilm within a cup substrate with bending force. Brown is the substrate defined by $\mathcal{S}$, black nodes are the positions of the spring boundaries, blue are the straight springs. Parameter values are $N = 40$, $k = 0.02$, $a = 1.5$, $\eta = 1.0$, $\beta = 0.003$, $d_{\text{max}} = 10$, and $k_{b} = 0.01$.}
+\label{cup_simulation_bending}
+\end{figure}
+
+\subsection{Stochastic proliferation (\textit{Not implemented yet})}
+Another potential avenue to consider is spring proliferation to capture biofilm growth. In our previous work with the mechanical spring model we included proliferation of springs (spring division) as a random stochastic process. At each numerical time point we generate two random numbers from a uniform distribution: one to determine if a proliferation event occurs, and the other to randomly select a spring to proliferate. In the case of a proliferation event the chosen spring divides by inserting a new node at the midpoint of the proliferating spring. Hence the chain (and the system of equations) grows over time.
+\begin{figure}[t!]
+\centering
+\begin{tikzpicture}[scale=0.95]
+  \node[node pt] (a0) at (0,0){}; \node[node pt] (a1) at (3,0){};
+  \draw[spring](a0)--(a1);
+  \node[below=2pt of a0]{\small $\rvec_{i-1}$}; \node[below=2pt of a1]{\small $\rvec_i$};
+  \draw[-{Stealth[length=3mm]}, line width=1.2pt] (3.6,0)--(4.8,0)
+        node[midway,above,align=center]{\small divide};
+  \node[node pt] (b0) at (5.4,0){}; \node[newnode] (bs) at (7.0,0){}; \node[node pt] (b1) at (8.6,0){};
+  \draw[spring](b0)--(bs); \draw[spring](bs)--(b1);
+  \node[below=2pt of b0]{\small $\rvec_{i-1}$}; \node[below=2pt of b1]{\small $\rvec_{i+1}$};
+  \node[fa,above=4pt of bs]{\small new node};
+  \node[fa,below=2pt of bs]{\small $\rvec_i$};
+\end{tikzpicture}
+\caption{Proliferation (planned): a spring divides, inserting a new node at its
+midpoint and adding two degrees of freedom to the system.}
+\end{figure}
+
+\bibliographystyle{plain}
+\begin{thebibliography}{99}
+
+\bibitem{verma2025}
+Anurag K. Verma, A. Mookherjee, C. Tropini, et al.
+\textit{The interplay of adhesion, friction, and nutrient availability in modulating biofilm wrinkling behavior.}
+\textit{npj Soft Matter}, 1:8, 2025.
+\url{https://doi.org/10.1038/s44431-025-00007-4}
+
+\bibitem{rubinstein2003}
+Michael Rubinstein and Ralph H. Colby.
+\textit{Polymer Physics}.
+OUP Oxford, 2003.
+ISBN 019852059X.
+
+\bibitem{milstein2013}
+J.N. Milstein and J.C. Meiners.
+\textit{Worm-Like Chain (WLC) Model.}
+In G.C.K. Roberts (ed.), \textit{Encyclopedia of Biophysics}.
+Springer, Berlin, Heidelberg, 2013.
+\url{https://doi.org/10.1007/978-3-642-16712-6_502}
+
+\end{thebibliography}
+
+\end{document}
